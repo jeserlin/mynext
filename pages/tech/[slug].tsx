@@ -22,11 +22,18 @@ interface TechPostParams extends ParsedUrlQuery {
 
 interface TechPostProps {
   post: PostDetail;
+  contentAfterDemo: string | null;
 }
 
 const techMainPath = '/tech';
 const siteUrl = siteSeo.openGraph.url.replace(/\/$/, '');
 const demoBySlug: Record<string, { ariaLabel: string; title: string; src: string; linkText: string }> = {
+  'mutable-list-pagination': {
+    ariaLabel: '收藏清單分頁互動範例',
+    title: '比較固定 offset 與修正後的 offset',
+    src: '/demos/mutable-list-pagination/index.html',
+    linkText: '在新分頁打開範例',
+  },
   'mobile-search-ux-notes': {
     ariaLabel: 'Interactive mobile search demo',
     title: 'Mobile search and browser Back demo',
@@ -47,7 +54,7 @@ const demoBySlug: Record<string, { ariaLabel: string; title: string; src: string
   },
 };
 
-const TechPost = ({ post }: InferGetStaticPropsType<typeof getStaticProps>) => {
+const TechPost = ({ post, contentAfterDemo }: InferGetStaticPropsType<typeof getStaticProps>) => {
   useEffect(() => {
     const renderDiagrams = async () => {
       const { default: mermaid } = await import('mermaid');
@@ -105,6 +112,7 @@ const TechPost = ({ post }: InferGetStaticPropsType<typeof getStaticProps>) => {
         </div>
         <div className="w-full">
           <div className="w-full lg:w-5/6 xl:w-2/3">
+            {contentAfterDemo !== null && <PostContent content={post.content} />}
             {demo && (
               <section className="mb-8" aria-label={demo.ariaLabel}>
                 <h2 className="mb-3 text-xl font-normal text-primary-content">Try the example</h2>
@@ -112,7 +120,7 @@ const TechPost = ({ post }: InferGetStaticPropsType<typeof getStaticProps>) => {
                   title={demo.title}
                   src={demo.src}
                   loading="lazy"
-                  className="h-[520px] w-full rounded-lg border border-[#e8ddd0] bg-white"
+                  className={`w-full rounded-lg border border-[#e8ddd0] bg-white ${post.slug === 'mutable-list-pagination' ? 'h-[850px] sm:h-[760px]' : 'h-[520px]'}`}
                 />
                 <a
                   href={demo.src}
@@ -124,7 +132,7 @@ const TechPost = ({ post }: InferGetStaticPropsType<typeof getStaticProps>) => {
                 </a>
               </section>
             )}
-            <PostContent content={post.content} />
+            <PostContent content={contentAfterDemo ?? post.content} />
           </div>
         </div>
       </div>
@@ -141,10 +149,13 @@ export const getStaticProps: GetStaticProps<TechPostProps, TechPostParams> = asy
     'slug',
     'content',
   ]) as PostDetail;
-  const content = await markdownToHtml(post.content || '');
+  const [beforeDemo, afterDemo] = (post.content || '').split('\n<!-- interactive-demo -->\n');
+  const content = await markdownToHtml(beforeDemo);
+  const contentAfterDemo = afterDemo === undefined ? null : await markdownToHtml(afterDemo);
 
   return {
     props: {
+      contentAfterDemo,
       post: {
         ...post,
         content,

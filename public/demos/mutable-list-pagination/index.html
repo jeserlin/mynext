@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>收藏清單分頁範例</title>
+<style>
+  body { margin: 0 auto; max-width: 42rem; padding: 1rem; font: 1rem/1.55 system-ui, sans-serif; color: #30251d; background: #fffaf4; }
+  h1 { font-size: 1.2rem; margin: 0; }
+  h2 { font-size: 1rem; margin: 0; }
+  h3 { font-size: .95rem; margin: 0; }
+  p { margin: .5rem 0; }
+  button { font: inherit; padding: .35rem .65rem; border: 1px solid #8d6c53; border-radius: .4rem; color: inherit; background: white; cursor: pointer; }
+  .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .75rem 0; }
+  .page-items { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: 0; list-style: none; }
+  .page-items li { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; border: 1px solid #d9c5b3; border-radius: .4rem; }
+  .sequence { display: flex; flex-wrap: wrap; gap: .3rem; padding: 0; list-style: none; }
+  .sequence li { min-width: 1.65rem; padding: .15rem; border: 1px solid #d9c5b3; border-radius: .3rem; text-align: center; }
+  .sequence .highlight { background: #ffe2a8; border-color: #926125; font-weight: bold; }
+  .sequence .boundary { margin-left: .4rem; border-left: .25rem solid #754a22; }
+  .position { display: block; font-size: .7rem; color: #624b39; }
+  .heart { min-width: 2.75rem; min-height: 2.75rem; border: 0; font-weight: bold; color: #a52d49; }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
+  .results[hidden] { display: none; }
+  section { padding: .65rem; border: 1px solid #d9c5b3; border-radius: .5rem; background: white; }
+  output { display: block; }
+</style>
+<main>
+  <h1>取消收藏後，第二頁從哪裡開始？</h1>
+  <section aria-labelledby="first-page">
+    <h2 id="first-page">第一頁 · 已載入</h2>
+    <p>先點餐廳 3 的愛心取消收藏。</p>
+    <ol class="page-items" aria-label="第一頁的餐廳編號">
+      <li>1</li><li>2</li>
+      <li><button type="button" class="heart" id="heart" aria-label="收藏餐廳 3" aria-pressed="true">
+        3 <span aria-hidden="true">♥</span>
+      </button></li>
+      <li>4</li><li>5</li><li>6</li><li>7</li><li>8</li><li>9</li><li>10</li>
+    </ol>
+  </section>
+  <div class="actions">
+    <button type="button" id="load">載入第二頁</button>
+    <button type="button" data-scenario="insert">從別處收藏餐廳 21</button>
+    <button type="button" data-scenario="reset">重設</button>
+  </div>
+  <section id="server-order" hidden>
+    <h2>伺服器更新後的收藏順序</h2>
+    <p id="order-note"></p>
+    <p>小字是位置，大字是餐廳編號。粗線標出固定 offset 的起點。</p>
+    <ol class="sequence" id="server-items"></ol>
+  </section>
+  <h2>第二頁</h2>
+  <div aria-live="polite" aria-atomic="true">
+    <p id="status">按「載入第二頁」查看結果。</p>
+    <div class="results" id="results" hidden>
+      <section><h3>固定從第 11 個位置取</h3><strong id="fixed-first"></strong><ol class="sequence" id="fixed"></ol></section>
+      <section><h3 id="adjusted-title"></h3><strong id="adjusted-first"></strong><ol class="sequence" id="adjusted"></ol></section>
+    </div>
+  </div>
+</main>
+<script>
+  const saved = Array.from({ length: 20 }, (_, index) => index + 1);
+  const scenarios = {
+    reset: { list: saved, offset: 10, status: '清單未變動，兩種方式都會從 11 接下去。' },
+    remove: { list: saved.filter(id => id !== 3), offset: 9, status: '取消收藏後，11 往前移了一格。固定 offset 會漏掉 11。' },
+    insert: { list: [21, ...saved], offset: 10, status: '新增收藏時，offset 維持 10。兩欄都從餐廳 10 開始，與第一頁合併時依 ID 只保留一張餐廳 10。' },
+  };
+  const pageAt = (list, offset) => list.slice(offset, offset + 10);
+  const heart = document.getElementById('heart');
+  const results = document.getElementById('results');
+  const serverOrder = document.getElementById('server-order');
+  let selected = 'reset';
+
+  function renderSequence(target, items, highlight, showPositions = false) {
+    const tiles = items.map((id, index) => {
+      const tile = document.createElement('li');
+      if (id === highlight || (showPositions && id === 21)) tile.classList.add('highlight');
+      if (showPositions) {
+        const position = document.createElement('span');
+        position.className = 'position';
+        position.textContent = `第 ${index + 1} 位`;
+        tile.append(position);
+        if (index === 10) tile.classList.add('boundary');
+      }
+      tile.append(String(id));
+      return tile;
+    });
+    document.getElementById(target).replaceChildren(...tiles);
+  }
+
+  function showScenario(name) {
+    selected = name;
+    const { list } = scenarios[name];
+    const isSaved = list.includes(3);
+    heart.setAttribute('aria-pressed', String(isSaved));
+    heart.firstElementChild.textContent = isSaved ? '♥' : '♡';
+    results.hidden = true;
+    serverOrder.hidden = name === 'reset';
+    document.getElementById('order-note').textContent = name === 'insert'
+      ? '假設你在另一個頁面收藏了餐廳 21。最新收藏排最前面，把餐廳 10 推到第 11 位。已載入的第一頁仍是 1～10。這次取消收藏的筆數是 0，所以 offset 維持 10。'
+      : '餐廳 3 移除後，原本排第 11 位的餐廳 11 往前移到第 10 位。';
+    renderSequence('server-items', list, name === 'insert' ? 10 : 11, true);
+    document.getElementById('status').textContent = name === 'remove'
+      ? '餐廳 3 仍顯示在第一頁，但已從伺服器清單移除。按「載入第二頁」看看下一筆是誰。'
+      : '按「載入第二頁」查看結果。';
+  }
+
+  document.getElementById('load').addEventListener('click', () => {
+    const { list, offset, status } = scenarios[selected];
+    const fixed = pageAt(list, 10);
+    const adjusted = pageAt(list, offset);
+    document.getElementById('status').textContent = status;
+    document.getElementById('fixed-first').textContent = `從餐廳 ${fixed[0]} 開始`;
+    document.getElementById('adjusted-first').textContent = `從餐廳 ${adjusted[0]} 開始`;
+    const highlight = selected === 'insert' ? 10 : 11;
+    renderSequence('fixed', fixed, highlight);
+    document.getElementById('adjusted-title').textContent = selected === 'remove'
+      ? `補償後從第 ${offset + 1} 個位置取`
+      : '起點維持第 11 個位置';
+    renderSequence('adjusted', adjusted, highlight);
+    results.hidden = false;
+  });
+  heart.addEventListener('click', () => {
+    showScenario(heart.getAttribute('aria-pressed') === 'true' ? 'remove' : 'reset');
+  });
+  document.querySelectorAll('[data-scenario]').forEach(button => {
+    button.addEventListener('click', () => showScenario(button.dataset.scenario));
+  });
+  showScenario('reset');
+</script>
+</html>
