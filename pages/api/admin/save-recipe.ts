@@ -36,7 +36,7 @@ const getRevalidatePaths = ({
   slug,
   previousPath,
 }: RevalidatePathInput): string[] => {
-  const paths = ['/recipes', `/${type}`, `/${type}/${slug}`];
+  const paths = ['/recipes', `/${type}/${slug}`];
 
   if (previousPath && !paths.includes(previousPath)) {
     paths.push(previousPath);
@@ -143,7 +143,8 @@ export default async function handler(
       recipe = await createRecipeInNotion(recipePayload);
     }
 
-    const revalidatedPaths = getRevalidatePaths({
+    // next dev runs getStaticProps on every request.
+    const revalidatedPaths = process.env.NODE_ENV === 'development' ? [] : getRevalidatePaths({
       type: recipeType,
       slug: recipe.slug || slug,
       previousPath,
