@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { GetStaticProps, InferGetStaticPropsType } from 'next';
+import { useRouter } from 'next/router';
 
 import RecipeCard from 'components/recipeCard';
 import RecipeFilters from 'components/recipeFilters';
@@ -21,9 +22,10 @@ interface RecipesProps {
 }
 
 const Recipes = ({ recipes }: InferGetStaticPropsType<typeof getStaticProps>) => {
-  const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<RecipeCategory>('all');
-  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  const router = useRouter();
+  const { q, category, label } = router.query;
+  const query = typeof q === 'string' ? q : '';
+  const selectedCategory = category === 'cooking' || category === 'baking' ? category : 'all';
   const availableLabels = useMemo(() => {
     if (selectedCategory === 'all') return [];
 
@@ -42,6 +44,19 @@ const Recipes = ({ recipes }: InferGetStaticPropsType<typeof getStaticProps>) =>
       .slice(0, 8)
       .map(([label]) => label);
   }, [recipes, selectedCategory]);
+  const selectedLabel = typeof label === 'string' && availableLabels.includes(label) ? label : null;
+
+  const filterParams = (search: string, type: RecipeCategory, dish: string | null) => ({
+    ...(search ? { q: search } : {}),
+    ...(type !== 'all' ? { category: type } : {}),
+    ...(dish ? { label: dish } : {}),
+  });
+  const updateFilters = (search: string, type: RecipeCategory, dish: string | null) => {
+    void router.replace({ pathname: '/recipes', query: filterParams(search, type, dish) }, undefined, {
+      shallow: true,
+      scroll: false,
+    });
+  };
 
   const filteredRecipes = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -68,12 +83,12 @@ const Recipes = ({ recipes }: InferGetStaticPropsType<typeof getStaticProps>) =>
 
       <RecipeFilters
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={(value) => updateFilters(value, selectedCategory, selectedLabel)}
         selectedCategory={selectedCategory}
-        onCategoryChange={setSelectedCategory}
+        onCategoryChange={(value) => updateFilters(query, value, null)}
         availableLabels={availableLabels}
         selectedLabel={selectedLabel}
-        onLabelChange={setSelectedLabel}
+        onLabelChange={(value) => updateFilters(query, selectedCategory, value)}
       />
 
       <div className="mb-2 flex min-h-5 items-center justify-between text-xs text-[#766458]" aria-live="polite">
@@ -86,6 +101,7 @@ const Recipes = ({ recipes }: InferGetStaticPropsType<typeof getStaticProps>) =>
             <RecipeCard
               key={`${recipe.type}-${recipe.slug}`}
               {...recipe}
+              query={filterParams(query, selectedCategory, selectedLabel)}
               loading={index === 0 ? 'eager' : 'lazy'}
             />
           ))}
@@ -97,11 +113,7 @@ const Recipes = ({ recipes }: InferGetStaticPropsType<typeof getStaticProps>) =>
           {(query || selectedLabel || selectedCategory !== 'all') && (
             <button
               type="button"
-              onClick={() => {
-                setQuery('');
-                setSelectedLabel(null);
-                setSelectedCategory('all');
-              }}
+              onClick={() => updateFilters('', 'all', null)}
               className="mt-4 text-sm font-semibold text-[#a65f40] underline underline-offset-4"
             >
               清除篩選

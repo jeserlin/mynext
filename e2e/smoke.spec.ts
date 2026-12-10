@@ -239,15 +239,23 @@ test('recipe finder searches titles and dish types', async ({ page }) => {
   await expect(page.getByText('2 recipes')).toBeVisible();
 
   await search.fill('soup');
-  await dishTypeFilter.selectOption('');
+  await dishTypeFilter.selectOption({ label: 'soup' });
   await expect(page.getByRole('heading', { name: '南瓜濃湯' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '牛肝菌義大利麵' })).toHaveCount(0);
 
   await page.getByRole('link', { name: /南瓜濃湯/ }).click();
-  await expect(page).toHaveURL(/\/cooking\/pumpkin-soup$/);
+  await expect(page).toHaveURL(/\/cooking\/pumpkin-soup\?/);
   await page.goBack();
-  await expect(page).toHaveURL(/\/recipes$/);
-  await expect(page.getByRole('button', { name: 'All recipes', exact: true })).toHaveClass(/btn-sm/);
+  await expect(page).toHaveURL(/\/recipes\?/);
+  await expect(search).toHaveValue('soup');
+  await expect(dishTypeFilter).toHaveValue('soup');
+  await expect(page.getByRole('button', { name: 'Cooking', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('link', { name: /南瓜濃湯/ }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(search).toHaveValue('soup');
+  await expect(dishTypeFilter).toHaveValue('soup');
+  await expect(page.getByRole('button', { name: 'Cooking', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('recipe finder search expands from an icon on mobile', async ({ page }) => {

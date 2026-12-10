@@ -43,7 +43,9 @@ const RecipeScaler = ({ scaling }: { scaling: RecipeScaling }) => {
                   setAmountDraft(String(Number((measurable[index].amount! * servings / scaling.baseServings).toPrecision(10))));
                 }}
               >
-                {measurable.map((item, index) => <option key={item.name} value={index}>{item.name}（原用量 {scaleIngredient(item, 1)}）</option>)}
+                {measurable.map(({ name, amount, unit }, index) => (
+                  <option key={name} value={index}>{name}（原用量 {scaleIngredient({ name, amount, unit }, 1)}）</option>
+                ))}
               </select>
             </div>
             <div>

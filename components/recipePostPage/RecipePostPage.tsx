@@ -28,6 +28,12 @@ const RecipePostPage = ({
   type,
 }: RecipePostPageProps) => {
   const router = useRouter();
+  const returnParams = new URLSearchParams();
+  for (const key of ['q', 'category', 'label']) {
+    const value = router.query[key];
+    if (typeof value === 'string' && value) returnParams.set(key, value);
+  }
+  const returnQuery = returnParams.toString();
 
   if (!router.isFallback && !post.slug) {
     return <ErrorPage statusCode={404} />;
@@ -57,7 +63,7 @@ const RecipePostPage = ({
           recipeIngredient: post.ingredient || [],
         }}
       />
-      <GoBack path={mainPath} />
+      <GoBack path={returnQuery ? `${mainPath}?${returnQuery}` : mainPath} />
       <div className="sm:px-10">
         <PostHeader title={post.title} />
         <div className="w-full flex flex-col md:flex-row gap-4">

@@ -125,10 +125,7 @@ const RecipeFilters = ({
               key={value}
               type="button"
               aria-pressed={selectedCategory === value}
-              onClick={() => {
-                onCategoryChange(value);
-                onLabelChange(null);
-              }}
+              onClick={() => onCategoryChange(value)}
               className={`btn btn-sm btn-secondary rounded-lg hover:!text-white ${selectedCategory === value
                 ? '!border-[#6b5e53] !bg-[#6b5e53] !text-white'
                 : 'btn-outline'

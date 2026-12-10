@@ -11,6 +11,7 @@ export interface RecipeCardProps {
   type: RecipeType;
   coverImage?: string;
   labels: string[];
+  query?: Record<string, string>;
   loading?: 'eager' | 'lazy';
 }
 
@@ -20,6 +21,7 @@ const RecipeCard = ({
   type,
   coverImage,
   labels,
+  query,
   loading = 'lazy',
 }: RecipeCardProps) => {
   const [loadedImage, setLoadedImage] = useState<string | null>(null);
@@ -27,7 +29,7 @@ const RecipeCard = ({
 
   return (
     <Link
-      href={`/${type}/${slug}`}
+      href={{ pathname: `/${type}/${slug}`, query }}
       className="group block overflow-hidden rounded-lg border border-[#e8ddd0] bg-[#fcfaf6] transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6b5e53]"
     >
       <div className="recipe-card-media relative aspect-[4/3] w-full overflow-hidden bg-[#f0e6d9] xl:aspect-[3/2]">

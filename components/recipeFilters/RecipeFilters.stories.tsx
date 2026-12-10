@@ -30,7 +30,10 @@ const Example = ({
       query={query}
       onQueryChange={setQuery}
       selectedCategory={selectedCategory}
-      onCategoryChange={setSelectedCategory}
+      onCategoryChange={(category) => {
+        setSelectedCategory(category);
+        setSelectedLabel(null);
+      }}
       availableLabels={labelsByCategory[selectedCategory]}
       selectedLabel={selectedLabel}
       onLabelChange={setSelectedLabel}
