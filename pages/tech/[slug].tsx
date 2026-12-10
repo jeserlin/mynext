@@ -28,6 +28,12 @@ interface TechPostProps {
 const techMainPath = '/tech';
 const siteUrl = siteSeo.openGraph.url.replace(/\/$/, '');
 const demoBySlug: Record<string, { ariaLabel: string; title: string; src: string; linkText: string }> = {
+  'popup-sign-in-loading': {
+    ariaLabel: '彈窗登入互動範例',
+    title: '比較兩種彈窗登入的按鈕狀態',
+    src: '/demos/popup-sign-in/index.html',
+    linkText: '在新分頁打開範例',
+  },
   'mutable-list-pagination': {
     ariaLabel: '收藏清單分頁互動範例',
     title: '比較固定 offset 與修正後的 offset',

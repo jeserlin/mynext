@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>彈窗登入狀態模擬</title>
+  <style>
+    body { margin: 0 auto; padding: 24px; max-width: 760px; color: #332b27; background: #faf7f2; font: 16px/1.6 system-ui, sans-serif; }
+    h1 { font-size: 1.55rem; margin: 0 0 8px; }
+    h2 { font-size: 1.1rem; margin: 0; }
+    p { margin: 8px 0; }
+    .buttons, .columns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .panel { flex: 1 1 245px; padding: 14px; border: 1px solid #d9c9b8; border-radius: 8px; background: white; }
+    button { font: inherit; font-weight: 600; padding: 7px 12px; color: white; background: #604539; border: 1px solid #604539; border-radius: 6px; cursor: pointer; }
+    button:enabled:hover { background: #473127; border-color: #473127; }
+    button:disabled { color: #665e59; background: #efede9; border: 1px dashed #aaa099; cursor: not-allowed; }
+    button:focus-visible { outline: 3px solid #6c4a39; outline-offset: 2px; }
+    .disabled-label { display: none; font-size: .8em; font-weight: 400; }
+    button:disabled .disabled-label { display: inline; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>彈窗登入狀態模擬</h1>
+    <p>先按「開始彈窗登入」，再按「回到頁面」。</p>
+    <div class="buttons">
+      <button id="start">開始彈窗登入</button>
+      <button id="return" disabled>回到頁面</button>
+      <button id="resolve" disabled>SDK 回報成功</button>
+      <button id="dismiss" disabled>SDK 回報關閉</button>
+      <button id="reset">重來</button>
+    </div>
+    <div class="columns">
+      <section class="panel" aria-labelledby="original-title">
+        <h2 id="original-title">等 SDK 才解鎖</h2>
+        <p id="original-status" role="status">尚未開始</p>
+        <button id="original-alternate" disabled>改用其他方式<span class="disabled-label" aria-hidden="true">（停用）</span></button>
+      </section>
+      <section class="panel" aria-labelledby="revised-title">
+        <h2 id="revised-title">先恢復操作</h2>
+        <p id="revised-status" role="status">尚未開始</p>
+        <button id="revised-alternate" disabled>改用其他方式<span class="disabled-label" aria-hidden="true">（停用）</span></button>
+      </section>
+    </div>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const original = { status: byId('original-status'), alternate: byId('original-alternate') };
+    const revised = { status: byId('revised-status'), alternate: byId('revised-alternate') };
+    const start = byId('start');
+    const returnToPage = byId('return');
+    const resolve = byId('resolve');
+    const dismiss = byId('dismiss');
+    let releaseTimer;
+    let awaitingPopup = false;
+
+    function setPanel(panel, message, canSwitch = false) {
+      panel.status.textContent = message;
+      panel.alternate.disabled = !canSwitch;
+    }
+
+    function reset() {
+      clearTimeout(releaseTimer);
+      awaitingPopup = false;
+      start.disabled = false;
+      returnToPage.disabled = resolve.disabled = dismiss.disabled = true;
+      for (const panel of [original, revised]) {
+        panel.switched = false;
+        setPanel(panel, '尚未開始');
+      }
+    }
+
+    start.addEventListener('click', () => {
+      awaitingPopup = true;
+      start.disabled = true;
+      returnToPage.disabled = resolve.disabled = dismiss.disabled = false;
+      for (const panel of [original, revised]) setPanel(panel, '彈窗登入中，等待 SDK 回應');
+    });
+
+    returnToPage.addEventListener('click', () => {
+      returnToPage.disabled = true;
+      setPanel(original, '已回到頁面，按鈕仍在等 SDK');
+      setPanel(revised, '已回到頁面，稍候即可改用其他方式');
+      releaseTimer = setTimeout(() => {
+        if (awaitingPopup) setPanel(revised, '可以改用其他方式，原彈窗仍可能回報結果', true);
+      }, 1000);
+    });
+
+    function finishPopup(succeeded) {
+      clearTimeout(releaseTimer);
+      awaitingPopup = false;
+      returnToPage.disabled = resolve.disabled = dismiss.disabled = true;
+      for (const panel of [original, revised]) {
+        if (panel.switched) setPanel(panel, '保留其他方式的登入結果，略過舊彈窗回報');
+        else if (succeeded) setPanel(panel, '彈窗登入成功');
+        else setPanel(panel, '已確認彈窗關閉，可以改用其他方式', true);
+      }
+    }
+
+    resolve.addEventListener('click', () => finishPopup(true));
+    dismiss.addEventListener('click', () => finishPopup(false));
+    for (const panel of [original, revised]) {
+      panel.alternate.addEventListener('click', () => {
+        panel.switched = true;
+        setPanel(panel, '已使用其他方式登入');
+      });
+    }
+    byId('reset').addEventListener('click', reset);
+  </script>
+</body>
+</html>
