@@ -1,6 +1,5 @@
 import type { AppProps } from 'next/app';
-import Script from 'next/script';
-
+import GoogleAnalytics from 'components/googleAnalytics/GoogleAnalytics';
 import MainLayout from 'layouts/MainLayout';
 
 import 'styles/globals.css';
@@ -13,18 +12,7 @@ const MyApp = ({ Component, pageProps }: AppProps) => (
     <MainLayout>
       <Component {...pageProps} />
     </MainLayout>
-    <Script
-      src="https://www.googletagmanager.com/gtag/js?id=G-PQJDQCSC9J"
-      strategy="afterInteractive"
-    />
-    <Script id="google-analytics" strategy="afterInteractive">
-      {`
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', 'G-PQJDQCSC9J');
-      `}
-    </Script>
+    <GoogleAnalytics />
   </>
 );
 
