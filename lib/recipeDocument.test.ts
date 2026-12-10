@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import matter from 'gray-matter';
 
 import { readRecipeDocument, writeRecipeDocument } from './recipeDocument';
-import { createRecipeInNotion, getRecipeBySlugFromNotion } from './notion';
+import { createRecipeInNotion, getPublishedRecipesByType, getRecipeBySlugFromNotion } from './notion';
 import type { RecipeScaling } from 'types/recipe';
 
 const scaling: RecipeScaling = {
@@ -13,6 +13,13 @@ const scaling: RecipeScaling = {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe('recipe document storage', () => {
+  it('propagates Notion read failures for both public recipe routes', async () => {
+    vi.stubEnv('NOTION_TOKEN', 'fake-token');
+    vi.stubEnv('NOTION_DATABASE_ID', 'fake-db');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await expect(getPublishedRecipesByType('baking')).rejects.toThrow('offline');
+    await expect(getRecipeBySlugFromNotion('baking', 'canele')).rejects.toThrow('offline');
+  });
   it('round-trips quantities and body through the existing Markdown field', () => {
     const document = writeRecipeDocument('### 步驟\n\n1. 慢燉\n', scaling);
     expect(readRecipeDocument(document)).toEqual({ content: '### 步驟\n\n1. 慢燉\n', scaling });

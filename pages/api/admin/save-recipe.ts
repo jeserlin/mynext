@@ -144,20 +144,21 @@ export default async function handler(
     }
 
     // next dev runs getStaticProps on every request.
-    const revalidatedPaths = process.env.NODE_ENV === 'development' ? [] : getRevalidatePaths({
+    const paths = process.env.NODE_ENV === 'development' ? [] : getRevalidatePaths({
       type: recipeType,
       slug: recipe.slug || slug,
       previousPath,
     });
 
-    let revalidationError = '';
+    const revalidatedPaths: string[] = [];
+    const revalidationErrors: string[] = [];
 
-    for (const path of revalidatedPaths) {
+    for (const path of paths) {
       try {
         await res.revalidate(path);
+        revalidatedPaths.push(path);
       } catch (error) {
-        revalidationError = getErrorMessage(error, 'Revalidation failed');
-        break;
+        revalidationErrors.push(`${path} (${getErrorMessage(error, 'Revalidation failed')})`);
       }
     }
 
@@ -165,7 +166,7 @@ export default async function handler(
       ...recipe,
       previousPath,
       revalidatedPaths,
-      revalidationError,
+      revalidationError: revalidationErrors.join('、'),
     });
   } catch (error) {
     return res.status(500).json({

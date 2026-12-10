@@ -191,6 +191,22 @@ describe('admin API response contracts', () => {
     ]);
   });
 
+  it('refreshes the recipe page even when the list refresh fails', async () => {
+    vi.mocked(createRecipeInNotion).mockResolvedValueOnce({
+      id: 'notion-page', type: 'baking', slug: 'canele', published: true,
+    });
+    const response = createResponse();
+    vi.mocked(response.revalidate).mockRejectedValueOnce(new Error('offline'));
+    await saveRecipeHandler(createRequest({ method: 'POST', authorized: true, body: {
+      title: '可麗露', slug: 'canele', type: 'baking', contentMarkdown: '### 步驟',
+    } }), response);
+    expect(response.revalidate).toHaveBeenNthCalledWith(2, '/baking/canele');
+    expect(response.status).toHaveBeenCalledWith(200);
+    expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
+      revalidatedPaths: ['/baking/canele'], revalidationError: '/recipes (offline)',
+    }));
+  });
+
   it('saves a recipe without revalidating pages in development', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.mocked(createRecipeInNotion).mockResolvedValueOnce({
