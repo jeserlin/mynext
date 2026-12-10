@@ -107,6 +107,7 @@ export const getStaticProps: GetStaticProps<BooksProps> = async () => {
       years,
       posts,
     },
+    revalidate: 60,
   };
 };
 

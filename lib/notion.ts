@@ -114,19 +114,6 @@ const notionRequest = async <Response>(
   return response.json() as Promise<Response>;
 };
 
-const withNotionReadFallback = async <Value>(
-  fallbackValue: Value,
-  callback: () => Promise<Value>,
-): Promise<Value> => {
-  try {
-    return await callback();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.warn(`Notion read fallback: ${message}`);
-    return fallbackValue;
-  }
-};
-
 export const notionEnabled = (): boolean => isNotionConfigured();
 
 export const getPublishedRecipesByType = async (
@@ -136,37 +123,35 @@ export const getPublishedRecipesByType = async (
     return [];
   }
 
-  return withNotionReadFallback<NotionRecipe[]>([], async () => {
-    const data = await notionRequest<NotionQueryResponse>(
-      `/databases/${process.env.NOTION_DATABASE_ID}/query`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          filter: {
-            and: [
-              {
-                property: 'Type',
-                select: { equals: type },
-              },
-              {
-                property: 'Published',
-                checkbox: { equals: true },
-              },
-            ],
-          },
-          sorts: [
+  const data = await notionRequest<NotionQueryResponse>(
+    `/databases/${process.env.NOTION_DATABASE_ID}/query`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        filter: {
+          and: [
             {
-              property: 'Publish Date',
-              direction: 'descending',
+              property: 'Type',
+              select: { equals: type },
+            },
+            {
+              property: 'Published',
+              checkbox: { equals: true },
             },
           ],
-          page_size: 100,
-        }),
-      },
-    );
+        },
+        sorts: [
+          {
+            property: 'Publish Date',
+            direction: 'descending',
+          },
+        ],
+        page_size: 100,
+      }),
+    },
+  );
 
-    return (data.results || []).map(getRecipeFromPage);
-  });
+  return (data.results || []).map(getRecipeFromPage);
 };
 
 export const getRecipeBySlugFromNotion = async (
@@ -177,35 +162,33 @@ export const getRecipeBySlugFromNotion = async (
     return null;
   }
 
-  return withNotionReadFallback<NotionRecipe | null>(null, async () => {
-    const data = await notionRequest<NotionQueryResponse>(
-      `/databases/${process.env.NOTION_DATABASE_ID}/query`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          filter: {
-            and: [
-              {
-                property: 'Type',
-                select: { equals: type },
-              },
-              {
-                property: 'Slug',
-                rich_text: { equals: slug },
-              },
-              {
-                property: 'Published',
-                checkbox: { equals: true },
-              },
-            ],
-          },
-          page_size: 1,
-        }),
-      },
-    );
+  const data = await notionRequest<NotionQueryResponse>(
+    `/databases/${process.env.NOTION_DATABASE_ID}/query`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        filter: {
+          and: [
+            {
+              property: 'Type',
+              select: { equals: type },
+            },
+            {
+              property: 'Slug',
+              rich_text: { equals: slug },
+            },
+            {
+              property: 'Published',
+              checkbox: { equals: true },
+            },
+          ],
+        },
+        page_size: 1,
+      }),
+    },
+  );
 
-    return data.results?.length ? getRecipeFromPage(data.results[0]) : null;
-  });
+  return data.results?.length ? getRecipeFromPage(data.results[0]) : null;
 };
 
 export const getRecipeBySlugForAdminFromNotion = async (

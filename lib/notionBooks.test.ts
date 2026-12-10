@@ -39,11 +39,9 @@ describe('Notion book storage', () => {
     expect(properties.Notes.rich_text.map((item: { text: { content: string } }) => item.text.content).join('')).toBe(content);
     expect(properties.Notes.rich_text.every((item: { text: { content: string } }) => item.text.content.length <= 1900)).toBe(true);
   });
-  it('keeps admin errors visible while retaining the public fallback', async () => {
+  it('propagates read failures so book revalidation can keep the previous page', async () => {
     fetchMock.mockRejectedValue(new Error('offline'));
     await expect(getBooksForAdminFromNotion()).rejects.toThrow('offline');
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await getNotionBooks()).toEqual([]);
-    warning.mockRestore();
+    await expect(getNotionBooks()).rejects.toThrow('offline');
   });
 });

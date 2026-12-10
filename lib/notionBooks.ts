@@ -76,13 +76,8 @@ export const getBooksForAdminFromNotion = async (): Promise<AdminBook[]> => {
 
 export const getNotionBooks = async (): Promise<BookPost[]> => {
   if (!configured()) return [];
-  try {
-    return (await getBooksForAdminFromNotion()).filter((book) => book.author && book.date)
-      .map((book) => ({ slug: book.slug, title: book.title, author: book.author, coverImage: book.coverImage, date: book.date, content: book.content }));
-  } catch (error) {
-    console.warn('Notion books read fallback:', error);
-    return [];
-  }
+  return (await getBooksForAdminFromNotion()).filter((book) => book.author && book.date)
+    .map((book) => ({ slug: book.slug, title: book.title, author: book.author, coverImage: book.coverImage, date: book.date, content: book.content }));
 };
 
 export const getBookForAdminFromNotion = async (pageId: string): Promise<AdminBook | null> => {
