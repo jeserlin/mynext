@@ -14,7 +14,11 @@ const child = spawn(process.execPath, [fileURLToPath(new URL('../../node_modules
     NOTION_TOKEN: 'e2e-test-token',
     NOTION_DATABASE_ID: 'e2e-recipes',
     NOTION_BOOKS_DATABASE_ID: 'e2e-books',
-    ADMIN_SECRET: 'e2e-test-secret',
+    GOOGLE_CLIENT_ID: 'e2e-google-client',
+    GOOGLE_CLIENT_SECRET: 'e2e-google-secret',
+    GOOGLE_ADMIN_SUB: 'e2e-admin',
+    NEXTAUTH_SECRET: 'e2e-test-only-session-secret',
+    NEXTAUTH_URL: 'http://127.0.0.1:3000',
   },
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

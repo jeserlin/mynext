@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { adminHeaderName, isAdminAuthorized } from 'lib/admin';
+import { isAdminAuthorized } from 'lib/admin';
 import { getErrorMessage } from 'lib/errors';
 import { getRecipesForAdminFromNotion } from 'lib/notion';
 import { getMarkdownRecipesForAdmin, isRecipeType } from 'lib/adminRecipes';
@@ -21,11 +21,7 @@ export default async function handler(
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  if (!process.env.ADMIN_SECRET) {
-    return res.status(503).json({ error: '本機尚未設定管理密鑰（ADMIN_SECRET），請完成設定並重新啟動開發伺服器。' });
-  }
-
-  if (!isAdminAuthorized(req.headers[adminHeaderName])) {
+  if (!await isAdminAuthorized(req)) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

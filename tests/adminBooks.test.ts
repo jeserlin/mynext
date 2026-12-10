@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import booksHandler from 'pages/api/admin/books';
 import saveBookHandler from 'pages/api/admin/save-book';
 import { bookExistsInNotion, createBookInNotion, getBookForAdminFromNotion, getBooksForAdminFromNotion, updateBookInNotion } from 'lib/notionBooks';
+import { fixtureAdminOrigin, makeAdminSession, stubAdminConfiguration } from './adminSessionFixture';
+
+let session: string;
 
 vi.mock('lib/api', () => ({ getPostSlugs: vi.fn(() => []) }));
 vi.mock('lib/notionBooks', () => ({
@@ -12,7 +15,7 @@ vi.mock('lib/notionBooks', () => ({
 }));
 const pageId = '406ea919-6e46-80aa-9958-e44b3b8a2457';
 const book = { isbn: '9786263143630', title: '小鳥', author: '小川洋子', date: '2025-11-01', content: '### 筆記\n\n原始文字', coverImage: '' };
-const req = (body = {}, method = 'POST', authorized = true) => ({ method, body, headers: authorized ? { 'x-admin-secret': 'secret' } : {} }) as NextApiRequest;
+const req = (body = {}, method = 'POST', authorized = true) => ({ method, body, headers: { origin: fixtureAdminOrigin }, cookies: authorized ? { 'next-auth.session-token': session } : {} }) as NextApiRequest;
 const res = () => {
   const result = { status: vi.fn(), json: vi.fn(), revalidate: vi.fn().mockResolvedValue(undefined), setHeader: vi.fn() };
   result.status.mockReturnValue(result);
@@ -20,7 +23,7 @@ const res = () => {
 };
 
 describe('book administration', () => {
-  beforeEach(() => { vi.stubEnv('ADMIN_SECRET', 'secret'); vi.mocked(bookExistsInNotion).mockResolvedValue(false); });
+  beforeEach(async () => { stubAdminConfiguration(); session = await makeAdminSession(); vi.mocked(bookExistsInNotion).mockResolvedValue(false); });
   afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
   it('lists books without hiding Notion failures as an empty list', async () => {
     vi.mocked(getBooksForAdminFromNotion).mockRejectedValue(new Error('Notion unavailable'));
@@ -36,8 +39,8 @@ describe('book administration', () => {
     expect(getBooksForAdminFromNotion).not.toHaveBeenCalled();
   });
   it('reports missing admin configuration', async () => {
-    vi.stubEnv('ADMIN_SECRET', ''); const response = res(); await booksHandler(req({}, 'GET'), response);
-    expect(response.status).toHaveBeenCalledWith(503);
+    vi.stubEnv('NEXTAUTH_SECRET', ''); const response = res(); await booksHandler(req({}, 'GET'), response);
+    expect(response.status).toHaveBeenCalledWith(401);
   });
   it('creates a new book', async () => {
     const response = res(); await saveBookHandler(req(book), response);

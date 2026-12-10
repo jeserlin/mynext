@@ -1,6 +1,15 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { encode } from 'next-auth/jwt';
 import type { NotionRecipe } from '../types/recipe';
 import { editorRecipeFixture } from './fixtures/recipe';
+
+const signInFixtureAdmin = async (page: Page) => {
+  const value = await encode({
+    secret: 'e2e-test-only-session-secret',
+    token: { adminGoogleSubject: 'e2e-admin', adminExpiresAt: Date.now() + 60 * 60 * 1000 },
+  });
+  await page.context().addCookies([{ name: 'next-auth.session-token', value, url: 'http://127.0.0.1:3000', httpOnly: true, sameSite: 'Lax' }]);
+};
 
 const publicRoutes = [
   { path: '/about-me', activeLink: 'About Me' },
@@ -106,18 +115,17 @@ test('legacy recipe indexes redirect to the recipes finder', async ({ page }) =>
 });
 
 test('admin recipe list distinguishes authentication and load errors from an empty list', async ({ page }) => {
-  await page.goto('/admin/new-recipe');
-  await expect(page.getByText('請先在上方輸入並儲存管理密鑰，驗證後即可載入現有食譜。')).toBeVisible();
-  await expect(page.getByText('目前沒有料理食譜。')).toHaveCount(0);
+  await signInFixtureAdmin(page);
   await page.route('**/api/admin/recipes?*', (route) => route.fulfill({ status: 401, json: { error: 'Unauthorized' } }));
-  await page.getByPlaceholder('管理密鑰', { exact: true }).fill('test-only-secret');
-  await page.getByRole('button', { name: '儲存密鑰', exact: true }).click();
-  await expect(page.getByRole('alert').filter({ hasText: '食譜清單載入失敗' })).toContainText('管理密鑰不正確');
+  await page.goto('/admin/new-recipe');
+
+  await expect(page.getByRole('alert').filter({ hasText: '食譜清單載入失敗' })).toContainText('登入已失效');
   await expect(page.getByText('目前沒有料理食譜。')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '重新載入食譜' })).toBeVisible();
 });
 
 test('admin editor preserves scaling through load, edit, save, reload and disable', async ({ page }) => {
+  await signInFixtureAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });
   let recipe: NotionRecipe = structuredClone(editorRecipeFixture);
   let saves = 0;
@@ -142,8 +150,7 @@ test('admin editor preserves scaling through load, edit, save, reload and disabl
     await route.fulfill({ json: { ...recipe, revalidationError: '' } });
   });
   await page.goto('/admin/new-recipe');
-  await page.getByPlaceholder('管理密鑰', { exact: true }).fill('test-only-secret');
-  await page.getByRole('button', { name: '儲存密鑰', exact: true }).click();
+
   await page.getByRole('button', { name: /義大利經典肉醬/ }).click();
   await expect(page.getByLabel('啟用份量換算')).toBeChecked();
   await expect(page.getByLabel('原配方份數')).toHaveValue('1');
@@ -165,6 +172,7 @@ test('admin editor preserves scaling through load, edit, save, reload and disabl
 });
 
 test('admin can add scaling groups and fractional ingredients to a new recipe', async ({ page }) => {
+  await signInFixtureAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });
   let saved = false;
   await page.route('**/api/admin/save-recipe', async (route) => {
@@ -199,6 +207,7 @@ test('admin can add scaling groups and fractional ingredients to a new recipe', 
 });
 
 test('admin recipe type uses an interactive selector', async ({ page }) => {
+  await signInFixtureAdmin(page);
   const response = await page.goto('/admin/new-recipe');
 
   expect(response?.ok()).toBe(true);
@@ -278,6 +287,7 @@ test('recipe finder search expands from an icon on mobile', async ({ page }) => 
 });
 
 test('book editor loads, edits, saves and starts a new book in Chinese', async ({ page }) => {
+  await signInFixtureAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const id = '406ea919-6e46-80aa-9958-e44b3b8a2457';
   let book = { id, slug: '9786263143630', title: '小鳥', author: '小川洋子', coverImage: '', date: '2025-11-01T00:00:00.000Z', content: '### 原始筆記\n\n喜歡的一句話。' };
@@ -290,9 +300,7 @@ test('book editor loads, edits, saves and starts a new book in Chinese', async (
     await route.fulfill({ json: { isbn: body.isbn, refreshed: true } });
   });
   await page.goto('/admin/new-book');
-  await expect(page.getByText('請先輸入並儲存管理密鑰，即可載入現有書籍。')).toBeVisible();
-  await page.getByLabel('管理密鑰').fill('test-only-secret');
-  await page.getByRole('button', { name: '儲存密鑰', exact: true }).click();
+
   await page.getByLabel('搜尋書籍', { exact: true }).fill('小川');
   await page.getByLabel('選擇書籍', { exact: true }).selectOption(id);
   await page.getByRole('button', { name: '載入書籍', exact: true }).click();
@@ -316,11 +324,11 @@ test('book editor loads, edits, saves and starts a new book in Chinese', async (
 });
 
 test('book editor shows load errors separately from an empty collection', async ({ page }) => {
-  await page.route('**/api/admin/books', (route) => route.fulfill({ status: 401, json: { error: '管理密鑰不正確，請重新輸入。' } }));
+  await signInFixtureAdmin(page);
+  await page.route('**/api/admin/books', (route) => route.fulfill({ status: 401, json: { error: 'Unauthorized' } }));
   await page.goto('/admin/new-book');
-  await page.getByLabel('管理密鑰').fill('incorrect-secret');
-  await page.getByRole('button', { name: '儲存密鑰', exact: true }).click();
-  await expect(page.getByRole('region', { name: '編輯現有書籍' }).getByRole('alert')).toContainText('管理密鑰不正確');
+
+  await expect(page.getByRole('region', { name: '編輯現有書籍' }).getByRole('alert')).toContainText('登入已失效');
   await expect(page.getByText('目前沒有書籍。')).toHaveCount(0);
   await page.route('**/api/admin/books', (route) => route.fulfill({ json: { books: [] } }));
   await page.getByRole('button', { name: '重新載入清單', exact: true }).click();
@@ -328,49 +336,30 @@ test('book editor shows load errors separately from an empty collection', async 
   await expect(page.getByRole('region', { name: '編輯現有書籍' }).getByRole('alert')).toHaveCount(0);
 });
 
-test('admin home shares and clears the secret across both editors', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const credentials: string[] = [];
-  await page.route('**/api/admin/books', (route) => {
-    credentials.push(route.request().headers()['x-admin-secret']);
-    return route.fulfill({ json: { books: [] } });
-  });
-  await page.route('**/api/admin/recipes?*', (route) => {
-    credentials.push(route.request().headers()['x-admin-secret']);
-    return route.fulfill({ json: { recipes: [] } });
-  });
-  await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: '內容管理', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '清除密鑰', exact: true })).toBeDisabled();
-  await page.getByLabel('輸入管理密鑰').fill('test-only-secret');
-  await page.getByRole('button', { name: '儲存密鑰', exact: true }).click();
-  await page.getByRole('link', { name: /^管理書籍/ }).click();
-  await expect(page.getByText('目前沒有書籍。')).toBeVisible();
-  await expect(page.getByLabel('管理密鑰', { exact: true })).toHaveValue('test-only-secret');
-  await page.getByRole('link', { name: '返回管理首頁', exact: true }).click();
-  await expect(page.getByLabel('輸入管理密鑰')).toHaveValue('test-only-secret');
-  await page.getByRole('link', { name: /^管理食譜/ }).click();
-  await expect(page.getByPlaceholder('管理密鑰', { exact: true })).toHaveValue('test-only-secret');
-  await expect.poll(() => credentials.length).toBeGreaterThanOrEqual(2);
-  expect(credentials.every((secret) => secret === 'test-only-secret')).toBe(true);
-  await page.getByRole('link', { name: '返回管理首頁', exact: true }).click();
-  await page.getByRole('button', { name: '清除密鑰', exact: true }).click();
-  await expect(page.getByLabel('輸入管理密鑰')).toHaveValue('');
-  expect(await page.evaluate(() => localStorage.getItem('mynext-admin-secret'))).toBeNull();
-  await page.reload();
-  await expect(page.getByRole('status')).toHaveText('尚未儲存管理密鑰。');
-  await page.getByRole('link', { name: /^管理書籍/ }).click();
-  await expect(page.getByText('請先輸入並儲存管理密鑰，即可載入現有書籍。')).toBeVisible();
-  await page.getByRole('link', { name: '返回管理首頁', exact: true }).click();
-  await page.getByRole('link', { name: /^管理食譜/ }).click();
-  await expect(page.getByText('請先在上方輸入並儲存管理密鑰，驗證後即可載入現有食譜。')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Toggle menu' }).click();
-  await expect(page.getByRole('navigation', { name: 'Mobile navigation' }).locator('a[href^="/admin"]')).toHaveCount(0);
+test('admin pages redirect visitors and reject unauthenticated API calls', async ({ page }) => {
+  for (const path of ['/admin', '/admin/new-book', '/admin/new-recipe']) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(page.getByRole('button', { name: '使用 Google 帳號登入' })).toBeVisible();
+  }
+  const response = await page.request.get('/api/admin/recipes');
+  expect(response.status()).toBe(401);
 });
 
+test('admin session opens the editors and can be signed out', async ({ page }) => {
+  await signInFixtureAdmin(page);
+  await page.goto('/admin');
+  await page.getByRole('link', { name: /^管理書籍/ }).click();
+  await expect(page.getByRole('heading', { name: '書籍編輯與發布' })).toBeVisible();
+  expect((await page.request.get('/api/admin/books')).status()).toBe(200);
+  await page.getByRole('link', { name: '返回管理首頁' }).click();
+  await page.getByRole('button', { name: '登出', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  expect((await page.request.get('/api/admin/books')).status()).toBe(401);
+});
 
 test('admin pages stay out of public navigation and request no indexing', async ({ page }) => {
+  await signInFixtureAdmin(page);
   for (const path of ['/admin', '/admin/new-book', '/admin/new-recipe']) {
     await page.goto(path);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow');

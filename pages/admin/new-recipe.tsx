@@ -9,7 +9,7 @@ import SeoHeader from 'components/seoHeader';
 import RecipeScalingEditor from 'components/recipeScalingEditor/RecipeScalingEditor';
 import { fromScalingDraft, materialMarkdown, toScalingDraft, withoutMaterialSection } from 'lib/recipeScalingForm';
 import type { ScalingDraft } from 'lib/recipeScalingForm';
-import { adminHeaderName } from 'lib/admin';
+import { requireAdminPage } from 'lib/admin';
 import { getErrorMessage } from 'lib/errors';
 import { publitBaseUrl } from 'lib/publit';
 import type { PublitSignedQuery } from 'lib/publit';
@@ -92,7 +92,7 @@ interface PublitUploadResponse extends ErrorResponse {
 const recipeEditorError = (error: unknown, fallback: string): string => {
   const message = getErrorMessage(error, fallback);
   const messages: Record<string, string> = {
-    Unauthorized: '管理密鑰不正確，請確認後重新儲存密鑰。',
+    Unauthorized: '登入已失效，請重新登入。',
     'Recipe not found in Notion': '找不到這份食譜，請重新載入清單。',
     'Invalid recipe type': '食譜類別不正確，請選擇料理或烘焙。',
     'Type and slug are required': '請提供食譜類別與網址代稱。',
@@ -199,8 +199,6 @@ const dropdownOptionActiveClassName = '!bg-[#8f746c] !text-white hover:!bg-[#8f7
 const fileInputClassName = 'file-input block h-12 w-full rounded-lg border border-[#d8d0c3] bg-white text-sm text-text-primary shadow-none file:h-full file:border-0 file:border-r file:border-[#d8d0c3] file:bg-[#f7f1e8] file:px-5 file:text-sm file:font-medium file:normal-case file:text-[#6f6258] focus:border-[#cdbfa9] focus:outline-none';
 
 const NewRecipeAdmin = () => {
-  const [adminSecret, setAdminSecret] = useState('');
-  const [hasSavedSecret, setHasSavedSecret] = useState(false);
   const [form, setForm] = useState<RecipeForm>(initialForm);
   const [editLookup, setEditLookup] = useState<EditLookup>(initialEditLookup);
   const [adminRecipes, setAdminRecipes] = useState<AdminRecipe[]>([]);
@@ -220,16 +218,6 @@ const NewRecipeAdmin = () => {
   const recipeListRequest = useRef(0);
   const editTypeDropdownRef = useRef<HTMLDivElement>(null);
   const typeDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const storedSecret = window.localStorage.getItem('mynext-admin-secret') || '';
-    if (storedSecret) {
-      // Restore client-only storage after hydration.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAdminSecret(storedSecret);
-      setHasSavedSecret(true);
-    }
-  }, []);
 
   useEffect(() => {
     if (!isTypeDropdownOpen) {
@@ -271,10 +259,7 @@ const NewRecipeAdmin = () => {
     };
   }, [isEditTypeDropdownOpen]);
 
-  const headers = useMemo(() => ({
-    'Content-Type': 'application/json',
-    [adminHeaderName]: adminSecret,
-  }), [adminSecret]);
+  const headers = { 'Content-Type': 'application/json' };
 
   const filteredAdminRecipes = useMemo(() => {
     const query = editLookup.search.trim().toLowerCase();
@@ -318,11 +303,6 @@ const NewRecipeAdmin = () => {
 
   const loadRecipeList = useCallback(async (type: RecipeType) => {
     const requestId = ++recipeListRequest.current;
-    if (!adminSecret || !hasSavedSecret) {
-      setAdminRecipes([]);
-      return;
-    }
-
     setIsLoadingRecipeList(true);
     setRecipeListError('');
 
@@ -330,9 +310,6 @@ const NewRecipeAdmin = () => {
       const query = new URLSearchParams({ type }).toString();
       const response = await fetch(`/api/admin/recipes?${query}`, {
         method: 'GET',
-        headers: {
-          [adminHeaderName]: adminSecret,
-        },
       });
 
       const data = await response.json() as RecipeListResponse;
@@ -351,14 +328,7 @@ const NewRecipeAdmin = () => {
     } finally {
       if (requestId === recipeListRequest.current) setIsLoadingRecipeList(false);
     }
-  }, [adminSecret, hasSavedSecret]);
-
-  const persistSecret = () => {
-    window.localStorage.setItem('mynext-admin-secret', adminSecret);
-    setHasSavedSecret(true);
-    setStatus('管理密鑰已儲存在此裝置。');
-    setError('');
-  };
+  }, []);
 
   const resetToCreateMode = () => {
     setForm((current) => ({
@@ -392,9 +362,6 @@ const NewRecipeAdmin = () => {
 
       const response = await fetch(`/api/admin/recipe?${query}`, {
         method: 'GET',
-        headers: {
-          [adminHeaderName]: adminSecret,
-        },
       });
 
       const data = await response.json() as RecipeDetailResponse;
@@ -441,14 +408,10 @@ const NewRecipeAdmin = () => {
   };
 
   useEffect(() => {
-    if (!adminSecret || !hasSavedSecret) {
-      return;
-    }
-
-    // Fetch when the saved credentials or selected recipe type changes.
+    // Fetch when the selected recipe type changes.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadRecipeList(editLookup.type);
-  }, [adminSecret, editLookup.type, hasSavedSecret, loadRecipeList]);
+  }, [editLookup.type, loadRecipeList]);
 
   const uploadSingleImage = async (file: File, publicId: string): Promise<string> => {
     setUploadStatus('正在處理圖片⋯');
@@ -661,22 +624,6 @@ const NewRecipeAdmin = () => {
         <p className="!mx-0 mb-4 text-sm text-primary-content/70">
           在這裡上傳圖片、編輯食譜，並儲存至 Notion。
         </p>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <input
-            type="password"
-            value={adminSecret}
-            onChange={(event) => setAdminSecret(event.target.value)}
-            className={fieldClassName}
-            placeholder="管理密鑰"
-          />
-          <button
-            type="button"
-            className={`btn ${actionButtonClassName}`}
-            onClick={persistSecret}
-          >
-            儲存密鑰
-          </button>
-        </div>
       </div>
 
       <div className="mb-8 rounded-lg border border-[#e5ddd0] bg-white p-5">
@@ -736,11 +683,7 @@ const NewRecipeAdmin = () => {
           </button>
         </div>
         <div className="mt-4 rounded-lg border border-[#ece3d6] bg-[#fcfaf6] p-2">
-          {!adminSecret || !hasSavedSecret ? (
-            <div className="px-3 py-6 text-center text-sm text-primary-content">
-              請先在上方輸入並儲存管理密鑰，驗證後即可載入現有食譜。
-            </div>
-          ) : isLoadingRecipeList ? (
+          {isLoadingRecipeList ? (
             <div className="px-3 py-8 text-center text-sm text-primary-content/60">正在載入食譜⋯</div>
           ) : recipeListError ? (
             <div className="px-3 py-6 text-center text-sm text-primary-content">
@@ -956,3 +899,5 @@ const NewRecipeAdmin = () => {
 };
 
 export default NewRecipeAdmin;
+
+export const getServerSideProps = requireAdminPage;

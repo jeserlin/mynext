@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import SeoHeader from 'components/seoHeader';
-import { adminHeaderName } from 'lib/admin';
+import { requireAdminPage } from 'lib/admin';
 import type { AdminBook } from 'lib/notionBooks';
 
 interface BookForm {
@@ -24,8 +24,6 @@ const fieldClass = 'w-full rounded-lg border border-[#d8d0c3] bg-white px-4 py-3
 const buttonClass = 'btn shrink-0 !border-[#705c55] !bg-[#705c55] !text-white hover:!bg-[#5b4943] disabled:!border-[#d8cfca] disabled:!bg-[#d8cfca] disabled:!text-[#4a3c36]';
 
 export default function NewBook() {
-  const [secret, setSecret] = useState('');
-  const [savedSecret, setSavedSecret] = useState('');
   const [form, setForm] = useState<BookForm>(emptyBook);
   const [pageId, setPageId] = useState('');
   const [books, setBooks] = useState<AdminBook[]>([]);
@@ -40,27 +38,16 @@ export default function NewBook() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const stored = window.localStorage.getItem('mynext-admin-secret');
-    if (stored) {
-      // Restore browser-only credentials after hydration.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSecret(stored);
-      setSavedSecret(stored);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!savedSecret) return;
     const controller = new AbortController();
     const load = async () => {
       setLoading(true);
       setListError('');
       try {
         const response = await fetch('/api/admin/books', {
-          headers: { [adminHeaderName]: savedSecret }, signal: controller.signal,
+          signal: controller.signal,
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || '無法載入書籍清單');
+        if (!response.ok) throw new Error(response.status === 401 ? '登入已失效，請重新登入。' : data.error || '無法載入書籍清單');
         if (!controller.signal.aborted) setBooks(data.books || []);
       } catch (cause) {
         if (!controller.signal.aborted) {
@@ -73,7 +60,7 @@ export default function NewBook() {
     };
     void load();
     return () => controller.abort();
-  }, [savedSecret, reload]);
+  }, [reload]);
 
   const update = (field: keyof BookForm, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -98,11 +85,11 @@ export default function NewBook() {
     try {
       const response = await fetch('/api/admin/save-book', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', [adminHeaderName]: savedSecret },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...form, isbn: form.isbn.replace(/[-\s]/g, ''), ...(pageId ? { pageId } : {}) }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(response.status === 401 ? '管理密鑰不正確，請重新輸入並儲存。' : data.error || '無法儲存書籍');
+      if (!response.ok) throw new Error(response.status === 401 ? '登入已失效，請重新登入。' : data.error || '無法儲存書籍');
       setMessage(data.warning ? '書籍已儲存至 Notion，但 Books 頁更新失敗，請稍後重新整理。'
         : pageId ? '書籍已更新，Books 頁已同步。' : '書籍已新增，可在 Books 頁查看。');
       setDirty(false);
@@ -123,38 +110,26 @@ export default function NewBook() {
       <SeoHeader title="書籍編輯與發布" description="新增書籍與編輯閱讀筆記" path="/admin/new-book" />
       <h1 className="mb-3 text-2xl font-normal text-primary-content">書籍編輯與發布</h1>
       <p className="mb-6 text-sm text-primary-content/70">新增書籍，或載入現有書籍修改資料與閱讀筆記。</p>
-      <div className="mb-6">
-        <label htmlFor="book-secret" className="mb-2 block text-sm text-primary-content">管理密鑰</label>
-        <div className="flex flex-wrap gap-2">
-          <input id="book-secret" className={`${fieldClass} min-w-0 flex-1`} type="password" autoComplete="off" value={secret} onChange={(event) => setSecret(event.target.value)} />
-          <button type="button" className={buttonClass} disabled={!secret.trim() || isSaving} onClick={() => {
-            window.localStorage.setItem('mynext-admin-secret', secret.trim());
-            setSavedSecret(secret.trim()); setReload((value) => value + 1);
-          }}>儲存密鑰</button>
-        </div>
-      </div>
       <section aria-label="編輯現有書籍" className="mb-8 rounded-lg border border-[#d8d0c3] bg-white p-4">
         <h2 className="mb-2 text-lg text-primary-content">編輯現有書籍</h2>
         <p className="mb-4 text-sm text-primary-content/70">搜尋書名、作者或 ISBN，選擇書籍後載入編輯。</p>
-        {!savedSecret ? <p className="text-sm text-primary-content">請先輸入並儲存管理密鑰，即可載入現有書籍。</p> : <>
-          <label className="block text-sm text-primary-content">搜尋書籍
-            <input className={`${fieldClass} mt-2 mb-3`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="書名、作者或 ISBN" />
-          </label>
-          {loading ? <p role="status">正在載入書籍…</p> : listError ? <p role="alert" className="text-sm text-red-700">書籍清單載入失敗：{listError}</p> : books.length === 0 ? <p>目前沒有書籍。</p> : <>
-            <div>
-              <label htmlFor="existing-book" className="block text-sm text-primary-content">選擇書籍</label>
-              <select id="existing-book" className={`${fieldClass} mt-2 pr-10`} value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-                <option value="">請選擇要編輯的書籍</option>
-                {filteredBooks.map((book) => <option key={book.id} value={book.id}>{book.title}／{book.author}（{book.slug}）</option>)}
-              </select>
-            </div>
-            {filteredBooks.length === 0 && <p className="mt-2 text-sm">找不到符合的書籍。</p>}
-          </>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={buttonClass} disabled={loading || isSaving || Boolean(listError) || !filteredBooks.some((book) => book.id === selectedId)} onClick={loadBook}>載入書籍</button>
-            <button type="button" className={buttonClass} disabled={loading || isSaving} onClick={() => setReload((value) => value + 1)}>重新載入清單</button>
+        <label className="block text-sm text-primary-content">搜尋書籍
+          <input className={`${fieldClass} mt-2 mb-3`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="書名、作者或 ISBN" />
+        </label>
+        {loading ? <p role="status">正在載入書籍…</p> : listError ? <p role="alert" className="text-sm text-red-700">書籍清單載入失敗：{listError}</p> : books.length === 0 ? <p>目前沒有書籍。</p> : <>
+          <div>
+            <label htmlFor="existing-book" className="block text-sm text-primary-content">選擇書籍</label>
+            <select id="existing-book" className={`${fieldClass} mt-2 pr-10`} value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
+              <option value="">請選擇要編輯的書籍</option>
+              {filteredBooks.map((book) => <option key={book.id} value={book.id}>{book.title}／{book.author}（{book.slug}）</option>)}
+            </select>
           </div>
+          {filteredBooks.length === 0 && <p className="mt-2 text-sm">找不到符合的書籍。</p>}
         </>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={buttonClass} disabled={loading || isSaving || Boolean(listError) || !filteredBooks.some((book) => book.id === selectedId)} onClick={loadBook}>載入書籍</button>
+          <button type="button" className={buttonClass} disabled={loading || isSaving} onClick={() => setReload((value) => value + 1)}>重新載入清單</button>
+        </div>
       </section>
       <div className="mb-5 flex items-center justify-between gap-3">
         <h2 className="text-lg text-primary-content">{pageId ? '編輯書籍' : '新增書籍'}</h2>
@@ -190,7 +165,7 @@ export default function NewBook() {
           <label className="block text-sm text-primary-content">摘錄或閱讀筆記（選填）
             <textarea className={`${fieldClass} mt-2 min-h-48`} value={form.content} onChange={(event) => update('content', event.target.value)} maxLength={20000} placeholder="貼上喜歡的句子，或記下閱讀心得，支援 Markdown…" />
           </label>
-          <button type="submit" className={buttonClass} disabled={!savedSecret || secret.trim() !== savedSecret}>
+          <button type="submit" className={buttonClass} disabled={isSaving}>
             {isSaving ? '儲存中…' : pageId ? '儲存修改' : '新增書籍'}
           </button>
         </fieldset>
@@ -198,3 +173,5 @@ export default function NewBook() {
     </div>
   );
 }
+
+export const getServerSideProps = requireAdminPage;

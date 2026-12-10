@@ -17,6 +17,9 @@ import saveRecipeHandler from 'pages/api/admin/save-recipe';
 import uploadImageHandler from 'pages/api/admin/upload-image';
 import { getPostBySlug, getPostSlugs } from 'lib/api';
 import { createRecipeInNotion, getRecipeBySlugForAdminFromNotion } from 'lib/notion';
+import { fixtureAdminOrigin, makeAdminSession, stubAdminConfiguration } from './adminSessionFixture';
+
+let session: string;
 
 vi.mock('lib/api', () => ({
   getPostSlugs: vi.fn(() => []),
@@ -77,7 +80,7 @@ const createRequest = ({
   method,
   body,
   query,
-  headers: authorized ? { 'x-admin-secret': 'test-secret' } : {},
+  headers: { origin: fixtureAdminOrigin }, cookies: authorized ? { 'next-auth.session-token': session } : {},
 } as NextApiRequest);
 
 const createResponse = () => {
@@ -93,8 +96,8 @@ const createResponse = () => {
 };
 
 describe('admin API route guards', () => {
-  beforeEach(() => {
-    vi.stubEnv('ADMIN_SECRET', 'test-secret');
+  beforeEach(async () => {
+    stubAdminConfiguration(); session = await makeAdminSession();
   });
 
   afterEach(() => {
@@ -130,8 +133,8 @@ describe('admin API route guards', () => {
 });
 
 describe('admin API response contracts', () => {
-  beforeEach(() => {
-    vi.stubEnv('ADMIN_SECRET', 'test-secret');
+  beforeEach(async () => {
+    stubAdminConfiguration(); session = await makeAdminSession();
   });
 
   afterEach(() => {
@@ -140,11 +143,11 @@ describe('admin API response contracts', () => {
     vi.unstubAllGlobals();
   });
 
-  it('returns a signed Publit.io query', () => {
+  it('returns a signed Publit.io query', async () => {
     const request = createRequest({ method: 'POST', authorized: true });
     const response = createResponse();
 
-    publitSignatureHandler(request, response);
+    await publitSignatureHandler(request, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
@@ -245,11 +248,11 @@ describe('admin API response contracts', () => {
   });
 
   it('reports a missing admin configuration instead of an empty list', async () => {
-    vi.stubEnv('ADMIN_SECRET', '');
+    vi.stubEnv('NEXTAUTH_SECRET', '');
     const response = createResponse();
     await recipesHandler(createRequest({ method: 'GET', authorized: true }), response);
-    expect(response.status).toHaveBeenCalledWith(503);
-    expect(response.json).toHaveBeenCalledWith({ error: expect.stringContaining('ADMIN_SECRET') });
+    expect(response.status).toHaveBeenCalledWith(401);
+    expect(response.json).toHaveBeenCalledWith({ error: 'Unauthorized' });
   });
 
   it('rejects invalid recipe save payloads', async () => {

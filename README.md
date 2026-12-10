@@ -26,7 +26,22 @@ npm ci
 
 Recipes are managed in Notion through `/admin/new-recipe`. All 26 former Markdown recipes have been published in Notion and removed from `_posts/cooking` and `_posts/baking`; technical posts remain in the repo. Books are also managed in Notion. Keep `public/assets/posts` because some Notion covers still refer to these images.
 
-Set `ADMIN_SECRET`, `NOTION_TOKEN`, and `NOTION_DATABASE_ID` in `.env.local` for local editing, and in Vercel for production. Never commit actual values. GitHub Actions uses fixed Notion fixtures for browser tests and its verification build, so it needs no Notion secrets; normal `npm run build` still reads real Notion data.
+Set `NOTION_TOKEN` and `NOTION_DATABASE_ID` in `.env.local` for local editing, and in Vercel for production. Admin pages use the Google sign-in configuration below. GitHub Actions uses fixed Notion fixtures for browser tests and its verification build, so it needs no Notion secrets; normal `npm run build` still reads real Notion data.
+
+### Admin sign-in
+
+Create a Google OAuth Web application in Personal mode for the Google account that will administer the site. Register `<origin>/api/auth/callback/google` as the authorized redirect URI. Configure these server-side environment variables in Vercel Production, or in `.env.local` with a separate client and a matching localhost callback:
+
+| Variable | Value |
+| --- | --- |
+| `NEXTAUTH_URL` | The exact site origin, such as `https://myblog-jeserlin.vercel.app` |
+| `NEXTAUTH_SECRET` | A random session secret, generated with `openssl rand -base64 32` |
+| `GOOGLE_CLIENT_ID` | The Google OAuth Web client ID |
+| `GOOGLE_CLIENT_SECRET` | The matching client secret |
+| `GOOGLE_ADMIN_SUB` | The Google account's stable subject ID, if known |
+| `GOOGLE_ADMIN_BOOTSTRAP_EMAIL` | The owner's verified Gmail or Google Workspace address, used only if the subject ID is not set |
+
+With the bootstrap address configured, sign in at `/admin/login` and copy the subject ID shown on the admin home. Set `GOOGLE_ADMIN_SUB`, remove `GOOGLE_ADMIN_BOOTSTRAP_EMAIL`, and redeploy. Keep all credentials out of source control. The legacy `ADMIN_SECRET` and request header are no longer accepted by this version.
 
 Run browser tests with `npm run test:e2e` after stopping any existing development server. Playwright starts its own server with isolated fixture credentials and data; it never reuses the normal development server. Set `PLAYWRIGHT_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of Playwright's Chromium. Test fixtures do not write to Notion. CI uploads browser diagnostics after failures.
 
@@ -67,7 +82,7 @@ The existing [books database](https://app.notion.com/p/406ea9196e4680aa9958e44b3
 | Read Date | Date |
 | Notes | Text |
 
-Set `NOTION_BOOKS_DATABASE_ID` to that database's ID in local and Vercel environment variables. The admin page uses the same `ADMIN_SECRET` as the recipe editor and reads the saved secret from this browser. Do not put these values in committed files. After adding the database ID to Vercel, redeploy once; saving a book then revalidates `/books` automatically.
+Set `NOTION_BOOKS_DATABASE_ID` to that database's ID in local and Vercel environment variables. The book and recipe editors share the Google admin session. After adding the database ID to Vercel, redeploy once; saving a book then revalidates `/books` automatically.
 
 ## Editing recipe quantities
 

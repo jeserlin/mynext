@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 
-import { adminHeaderName, isAdminAuthorized } from 'lib/admin';
+import { isAdminAuthorized } from 'lib/admin';
 import { getPostSlugs } from 'lib/api';
 import { getErrorMessage } from 'lib/errors';
 import { bookExistsInNotion, createBookInNotion, getBookForAdminFromNotion, updateBookInNotion } from 'lib/notionBooks';
@@ -18,7 +18,7 @@ const schema = z.object({
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (!isAdminAuthorized(req.headers[adminHeaderName])) return res.status(401).json({ error: 'Unauthorized' });
+  if (!await isAdminAuthorized(req)) return res.status(401).json({ error: 'Unauthorized' });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || '書籍資料格式不正確' });
 
