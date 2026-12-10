@@ -11,7 +11,7 @@ interface LoginProps {
 
 export default function Login({ configured, signInFailed }: LoginProps) {
   return (
-    <main className="mx-auto max-w-md pb-16 text-primary-content">
+    <main className="mx-auto max-w-md pb-16 text-center text-primary-content">
       <SeoHeader title="管理登入" description="網站管理登入" path="/admin/login" />
       <h1 className="mb-4 text-2xl">管理登入</h1>
       {configured ? (
