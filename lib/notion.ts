@@ -29,6 +29,8 @@ interface NotionPage {
 
 interface NotionQueryResponse {
   results?: NotionPage[];
+  has_more?: boolean;
+  next_cursor?: string | null;
 }
 
 interface NotionRichTextInput {
@@ -114,6 +116,32 @@ const notionRequest = async <Response>(
   return response.json() as Promise<Response>;
 };
 
+const queryAllRecipes = async (query: Record<string, unknown>): Promise<NotionRecipe[]> => {
+  const recipes: NotionRecipe[] = [];
+  let cursor: string | undefined;
+
+  do {
+    const data = await notionRequest<NotionQueryResponse>(
+      `/databases/${process.env.NOTION_DATABASE_ID}/query`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ...query,
+          page_size: 100,
+          ...(cursor ? { start_cursor: cursor } : {}),
+        }),
+      },
+    );
+    recipes.push(...(data.results || []).map(getRecipeFromPage));
+    if (data.has_more && !data.next_cursor) {
+      throw new Error('Notion recipe query returned more results without a cursor');
+    }
+    cursor = data.has_more ? data.next_cursor! : undefined;
+  } while (cursor);
+
+  return recipes;
+};
+
 export const notionEnabled = (): boolean => isNotionConfigured();
 
 export const getPublishedRecipesByType = async (
@@ -123,35 +151,26 @@ export const getPublishedRecipesByType = async (
     return [];
   }
 
-  const data = await notionRequest<NotionQueryResponse>(
-    `/databases/${process.env.NOTION_DATABASE_ID}/query`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        filter: {
-          and: [
-            {
-              property: 'Type',
-              select: { equals: type },
-            },
-            {
-              property: 'Published',
-              checkbox: { equals: true },
-            },
-          ],
+  return queryAllRecipes({
+    filter: {
+      and: [
+        {
+          property: 'Type',
+          select: { equals: type },
         },
-        sorts: [
-          {
-            property: 'Publish Date',
-            direction: 'descending',
-          },
-        ],
-        page_size: 100,
-      }),
+        {
+          property: 'Published',
+          checkbox: { equals: true },
+        },
+      ],
     },
-  );
-
-  return (data.results || []).map(getRecipeFromPage);
+    sorts: [
+      {
+        property: 'Publish Date',
+        direction: 'descending',
+      },
+    ],
+  });
 };
 
 export const getRecipeBySlugFromNotion = async (
@@ -231,35 +250,26 @@ export const getRecipesForAdminFromNotion = async (
     return [];
   }
 
-  const data = await notionRequest<NotionQueryResponse>(
-    `/databases/${process.env.NOTION_DATABASE_ID}/query`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        ...(type
-          ? {
-              filter: {
-                property: 'Type',
-                select: { equals: type },
-              },
-            }
-          : {}),
-        sorts: [
-          {
-            property: 'Publish Date',
-            direction: 'descending',
+  return queryAllRecipes({
+    ...(type
+      ? {
+          filter: {
+            property: 'Type',
+            select: { equals: type },
           },
-          {
-            timestamp: 'created_time',
-            direction: 'descending',
-          },
-        ],
-        page_size: 100,
-      }),
-    },
-  );
-
-  return (data.results || []).map(getRecipeFromPage);
+        }
+      : {}),
+    sorts: [
+      {
+        property: 'Publish Date',
+        direction: 'descending',
+      },
+      {
+        timestamp: 'created_time',
+        direction: 'descending',
+      },
+    ],
+  });
 };
 
 export const recipeSlugExistsInNotion = async (
