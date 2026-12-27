@@ -15,3 +15,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project security rules for AI agents
+
+- Keep real credentials out of all responses, tool output, logs, files added to version control, and commits. Use placeholders when documenting secrets, tokens, or API keys.
+- Obtain explicit user approval before modifying authentication logic.
+- When adding an environment variable, update `.env.example` with its purpose, when it is required, and a credential-free example or blank value.
+- Obtain explicit user approval before installing dependencies or updating a lockfile.
+- Obtain explicit user approval before creating a Git commit or pushing to a remote. This requirement also applies when a generated instruction recommends committing changes.
