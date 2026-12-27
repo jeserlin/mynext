@@ -22,6 +22,24 @@ nvm use
 npm ci
 ```
 
+### Local environment setup
+
+You can run `npm run dev` and work on the public layout or Markdown posts without credentials. To use Google sign-in, live Notion data, or image uploads locally, copy [`.env.example`](.env.example) to `.env.local` at the project root if you don't already have that file.
+
+```bash
+cp .env.example .env.local
+```
+
+Fill in the settings for the features you need and restart the development server after changing them. Git ignores `.env.local` and other `.env` files. Keep credentials in `.env.local` and leave the example free of credentials.
+
+| Local feature | Settings |
+| --- | --- |
+| Sign in to `/admin` | Set `NEXTAUTH_URL` to your local origin and generate a local `NEXTAUTH_SECRET` with `openssl rand -base64 32`. Create a separate Web application in [Google Auth Platform](https://console.cloud.google.com/auth/clients) for `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the matching callback URL, for example `http://localhost:3000/api/auth/callback/google`. Set `GOOGLE_ADMIN_SUB` or use `GOOGLE_ADMIN_BOOTSTRAP_EMAIL` for the first sign-in. |
+| Load live recipe or book data | Get `NOTION_TOKEN` from an internal integration in the [Notion Developer Portal](https://app.notion.com/developers/connections) and connect it to the relevant databases. Set `NOTION_DATABASE_ID` for recipes and `NOTION_BOOKS_DATABASE_ID` for books. Editing also requires admin sign-in and write access to the database. |
+| Upload images from the recipe editor | Set `PUBLIT_API_KEY` and `PUBLIT_API_SECRET` from the same key with upload permissions in the [Publit.io dashboard](https://dashboard.publit.io/app/dashboards/api-tokens). Sign in to the admin editor before uploading. |
+
+`npm test` and `npm run test:e2e` use test fixtures and require no real service credentials. To include live Notion content in a normal `npm run build`, set the Notion variables for the content you want to include.
+
 ## Adding A New Recipe
 
 Recipes are managed in Notion through `/admin/new-recipe`. All 26 former Markdown recipes have been published in Notion and removed from `_posts/cooking` and `_posts/baking`; technical posts remain in the repo. Books are also managed in Notion. Keep `public/assets/posts` because some Notion covers still refer to these images.
@@ -41,7 +59,7 @@ Create a Google OAuth Web application in Personal mode for the Google account th
 | `GOOGLE_ADMIN_SUB` | The Google account's stable subject ID, if known |
 | `GOOGLE_ADMIN_BOOTSTRAP_EMAIL` | The owner's verified Gmail or Google Workspace address, used only if the subject ID is not set |
 
-With the bootstrap address configured, sign in at `/admin/login` and copy the subject ID shown on the admin home. Set `GOOGLE_ADMIN_SUB`, remove `GOOGLE_ADMIN_BOOTSTRAP_EMAIL`, and redeploy. Keep all credentials out of source control. The legacy `ADMIN_SECRET` and request header are no longer accepted by this version.
+With the bootstrap address configured, sign in at `/admin/login` and copy the subject ID shown on the admin home. Set `GOOGLE_ADMIN_SUB`, remove `GOOGLE_ADMIN_BOOTSTRAP_EMAIL`, and restart the local server or redeploy on Vercel. Keep all credentials out of source control. The legacy `ADMIN_SECRET` and request header are no longer accepted by this version.
 
 Run browser tests with `npm run test:e2e` after stopping any existing development server. Playwright starts its own server with isolated fixture credentials and data; it never reuses the normal development server. Set `PLAYWRIGHT_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of Playwright's Chromium. Test fixtures do not write to Notion. CI uploads browser diagnostics after failures.
 
@@ -61,15 +79,15 @@ npm run new-recipe -- baking "Basque Cheesecake"
 
 That command creates a ready-to-edit markdown file with the correct frontmatter and suggests the matching image path in `public/assets/posts/...`.
 
-For the standard workflow, open `/admin/new-recipe`, save your admin secret, edit or create a recipe, upload images, and save to Notion with publishing enabled. The recipe finder at `/recipes` reads published Notion records.
+For the standard workflow, sign in with Google and open `/admin/new-recipe` to edit or create a recipe, upload images, and save to Notion with publishing enabled. The recipe finder at `/recipes` reads published Notion records.
 
 ## Admin Home
 
-Open `/admin` directly or bookmark it to access the recipe and book editors. Admin pages are omitted from public navigation and the sitemap, and use `noindex,nofollow` metadata. Save or clear the shared admin secret there; both editors use the same browser storage. Each editor links back to the admin home. Saving a secret stores it locally; API requests validate it when loading or saving content.
+Open `/admin` directly or bookmark it to access the recipe and book editors. Admin pages are omitted from public navigation and the sitemap, and use `noindex,nofollow` metadata. Both editors use the same Google admin session and link back to the admin home.
 
 ## Adding Books from the Admin Page
 
-`/admin/new-book` lets you enter a title and open a 博客來 search for it. Check the edition there, then paste its ISBN into the form and enter the author, cover URL, and notes manually. It saves new books to a separate Notion database. All 51 existing books, including 30 reading notes, have been migrated to Notion and their local Markdown files removed. Save the admin secret to load existing books, search by title, author, or ISBN, and load one to edit. Saving edits updates the original Notion page; changing an ISBN is rejected if another book already uses it. Notes retain their Markdown formatting. Saving a new book rejects an ISBN already present in Notion or any local Markdown drafts.
+`/admin/new-book` lets you enter a title and open a 博客來 search for it. Check the edition there, then paste its ISBN into the form and enter the author, cover URL, and notes manually. It saves new books to a separate Notion database. All 51 existing books, including 30 reading notes, have been migrated to Notion and their local Markdown files removed. Sign in with Google to search existing books by title, author, or ISBN and load one to edit. Saving edits updates the original Notion page; changing an ISBN is rejected if another book already uses it. Notes retain their Markdown formatting. Saving a new book rejects an ISBN already present in Notion or any local Markdown drafts.
 
 The existing [books database](https://app.notion.com/p/406ea9196e4680aa9958e44b3b8a2457) is shared with the `mynext recipes` integration and has these properties:
 
@@ -86,7 +104,7 @@ Set `NOTION_BOOKS_DATABASE_ID` to that database's ID in local and Vercel environ
 
 ## Editing recipe quantities
 
-Open `/admin/new-recipe`, save your admin secret, and select a recipe under **編輯現有食譜**. Existing recipes are loaded from Notion. Optional new Markdown drafts can also be imported at the same type/slug; the draft file is preserved and the published Notion version takes precedence.
+Sign in with Google, open `/admin/new-recipe`, and select a recipe under **編輯現有食譜**. Existing recipes are loaded from Notion. Optional new Markdown drafts can also be imported at the same type/slug; the draft file is preserved and the published Notion version takes precedence.
 
 Enable **啟用份量換算** to enter the original recipe quantity, ingredient groups, amounts, optional range upper bounds, units, and notes. Amounts accept decimals or fractions such as `1/2`. For `適量`, leave the amount empty and enter it as a note. At least one ingredient must have an exact numeric amount. Ingredient search names are synchronized from these rows.
 
