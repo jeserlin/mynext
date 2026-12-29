@@ -1,35 +1,57 @@
-import { useState } from 'react';
 import type { GetStaticProps, InferGetStaticPropsType } from 'next';
+import { LoaderCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import BookCard from 'components/bookCard';
 import Modal from 'components/modal';
 import SeoHeader from 'components/seoHeader';
 import { getPostsByFolder } from 'lib/api';
-import markdownToHtml from 'lib/markdownToHtml';
 import { getNotionBooks } from 'lib/notionBooks';
-import type { BookNote, BookPost } from 'types/book';
+import type { BookPost, BookSummary } from 'types/book';
 
 const All = 'All';
 
 interface BooksProps {
   years: Array<string | number>;
-  posts: BookPost[];
+  posts: BookSummary[];
+}
+
+interface SelectedNotes {
+  title: string;
+  content?: string;
+  error?: string;
 }
 
 const Books = ({ years, posts }: InferGetStaticPropsType<typeof getStaticProps>) => {
   const [selectedYear, setSelectedYear] = useState<string | number>(All);
-  const [selectedBook, setSelectedBook] = useState<BookNote | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedNotes, setSelectedNotes] = useState<SelectedNotes | null>(null);
+  const notesRequest = useRef<AbortController | null>(null);
 
-  const onSelectBook = (book: BookNote) => {
-    if (!book.content) return;
+  useEffect(() => () => notesRequest.current?.abort(), []);
 
-    setSelectedBook(book);
-    setIsModalOpen(true);
+  const openNotes = async ({ slug, title }: BookSummary) => {
+    notesRequest.current?.abort();
+    const request = new AbortController();
+    notesRequest.current = request;
+    setSelectedNotes({ title });
+
+    try {
+      const response = await fetch(`/api/books/${encodeURIComponent(slug)}`, { signal: request.signal });
+      if (response.status === 404) {
+        if (!request.signal.aborted) setSelectedNotes({ title, error: '找不到閱讀心得。' });
+        return;
+      }
+      if (!response.ok) throw new Error('Book notes request failed');
+      const { content } = await response.json() as { content: string };
+      if (!request.signal.aborted) setSelectedNotes({ title, content });
+    } catch {
+      if (!request.signal.aborted) setSelectedNotes({ title, error: '無法載入閱讀心得，請關閉後再試一次。' });
+    }
   };
 
-  const onCloseModal = () => {
-    setIsModalOpen(false);
+  const closeNotes = () => {
+    notesRequest.current?.abort();
+    setSelectedNotes(null);
   };
 
   const filteredPosts = selectedYear === All
@@ -67,18 +89,24 @@ const Books = ({ years, posts }: InferGetStaticPropsType<typeof getStaticProps>)
             title={book.title}
             author={book.author}
             coverImage={book.coverImage}
-            content={book.content}
+            onOpenNotes={book.hasNotes ? () => { void openNotes(book); } : undefined}
             loading={index === 0 ? 'eager' : 'lazy'}
-            onSelectNotes={onSelectBook}
           />
         ))}
       </div>
       <Modal
-        open={isModalOpen}
-        title={selectedBook?.title}
-        content={selectedBook?.content}
-        onClose={onCloseModal}
-      />
+        open={selectedNotes !== null}
+        title={selectedNotes?.title}
+        content={selectedNotes?.content}
+        onClose={closeNotes}
+      >
+        {selectedNotes?.error && <p role="alert">{selectedNotes.error}</p>}
+        {selectedNotes && !selectedNotes.error && !selectedNotes.content && (
+          <div className="flex justify-center" role="status" aria-label="正在載入閱讀心得">
+            <LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden="true" />
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };
@@ -92,10 +120,14 @@ export const getStaticProps: GetStaticProps<BooksProps> = async () => {
   const existingIsbns = new Set(markdownPosts.map((post) => post.slug));
   const sortedPosts = [...markdownPosts, ...notionPosts.filter((post) => !existingIsbns.has(post.slug))]
     .sort((a, b) => b.date.localeCompare(a.date));
-  const posts = await Promise.all(sortedPosts.map(async (post) => ({
-    ...post,
-    content: await markdownToHtml(post.content || ''),
-  })));
+  const posts: BookSummary[] = sortedPosts.map(({ slug, title, author, date, coverImage, content }) => ({
+    slug,
+    title,
+    author,
+    date,
+    coverImage: coverImage ?? '',
+    hasNotes: Boolean(content?.trim()),
+  }));
 
   const years = [
     All,

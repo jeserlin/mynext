@@ -29,8 +29,13 @@ test.describe('public route smoke tests', () => {
   });
 });
 
-test('books show headings and open notes by keyboard only when notes exist', async ({ page }) => {
-  await page.goto('/books');
+test('book notes load only when their modal opens and preserve the list filter', async ({ page }) => {
+  const noteRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api/books/')) noteRequests.push(request.url());
+  });
+  const response = await page.goto('/books');
+  expect(await response?.text()).not.toContain('這是一段測試用的閱讀心得。');
   await expect(page.getByRole('heading', { name: 'Books', level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Total: 3', { exact: true })).toBeVisible();
@@ -39,15 +44,33 @@ test('books show headings and open notes by keyboard only when notes exist', asy
   await expect(page.getByText('Total: 2', { exact: true })).toBeVisible();
   await expect(page.getByText('在咖啡冷掉之前', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '小鳥：《博士熱愛的算式》' })).toBeDisabled();
+  expect(noteRequests).toHaveLength(0);
 
   const noteButton = page.getByRole('button', { name: 'Read notes for 深夜圖書館的宵夜' });
-  await noteButton.focus();
-  await page.keyboard.press('Space');
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('dialog')).toContainText('這是一段測試用的閱讀心得。');
-
-  await page.goto('/tech');
-  await expect(page.getByRole('heading', { name: 'Learning', level: 1 })).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: '深夜圖書館的宵夜' });
+  let releaseNotes = () => {};
+  const notesReady = new Promise<void>((resolve) => { releaseNotes = resolve; });
+  await page.route('**/api/books/9786267483794', async (route) => {
+    await notesReady;
+    await route.continue();
+  });
+  const loading = dialog.getByRole('status', { name: '正在載入閱讀心得' });
+  try {
+    await noteButton.press('Space');
+    await expect(dialog).toBeVisible();
+    await expect(loading.locator('svg')).toBeVisible();
+    await expect(loading).toHaveText('');
+  } finally {
+    releaseNotes();
+  }
+  await expect(dialog).toContainText('這是一段測試用的閱讀心得。');
+  await expect(loading).toHaveCount(0);
+  expect(noteRequests.map((url) => new URL(url).pathname)).toEqual(['/api/books/9786267483794']);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(noteButton).toBeFocused();
+  await expect(page).toHaveURL(/\/books$/);
+  await expect(page.getByText('Total: 2', { exact: true })).toBeVisible();
 });
 
 test('event propagation article renders all Mermaid diagrams', async ({ page }) => {

@@ -6,4 +6,6 @@ export interface BookPost extends PostSummary {
   date: string;
 }
 
-export type BookNote = Pick<BookPost, 'title' | 'content'>;
+export type BookSummary = Pick<BookPost, 'slug' | 'title' | 'author' | 'date' | 'coverImage'> & {
+  hasNotes: boolean;
+};

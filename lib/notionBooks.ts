@@ -104,13 +104,26 @@ export const updateBookInNotion = async (pageId: string, book: NewBook): Promise
   });
 };
 
-export const bookExistsInNotion = async (isbn: string): Promise<boolean> => {
-  if (!configured()) throw new Error('Notion books database is not configured');
+const findBookPageByIsbn = async (isbn: string): Promise<NotionBookPage | null> => {
   const data = await request<QueryResponse>(`/databases/${process.env.NOTION_BOOKS_DATABASE_ID}/query`, {
     method: 'POST',
     body: JSON.stringify({ filter: { property: 'ISBN', rich_text: { equals: isbn } }, page_size: 1 }),
   });
-  return Boolean(data.results?.length);
+  return data.results?.[0] ?? null;
+};
+
+export const getNotionBookByIsbn = async (isbn: string): Promise<BookPost | null> => {
+  if (!configured()) return null;
+  const page = await findBookPageByIsbn(isbn);
+  if (!page || page.archived) return null;
+
+  const book = fromPage(page);
+  return book.slug && book.title && book.author && book.date ? book : null;
+};
+
+export const bookExistsInNotion = async (isbn: string): Promise<boolean> => {
+  if (!configured()) throw new Error('Notion books database is not configured');
+  return Boolean(await findBookPageByIsbn(isbn));
 };
 
 export const createBookInNotion = async (book: NewBook): Promise<BookPost> => {
