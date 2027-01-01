@@ -9,7 +9,13 @@ const scaling = {
 const recipes = [
   { slug: 'bolognese-sauce', title: '義大利經典肉醬', type: 'cooking', labels: ['pasta'], content: `---\nscaling: ${JSON.stringify(scaling)}\n---\n### 步驟\n\n1. 小火慢燉\`1.5小時\`。` },
   { slug: 'dried-borchi-mushroom', title: '牛肝菌義大利麵', type: 'cooking', labels: ['pasta'] },
-  { slug: 'pumpkin-soup', title: '南瓜濃湯', type: 'cooking', labels: ['soup'] },
+  {
+    slug: 'pumpkin-soup',
+    title: '南瓜濃湯',
+    type: 'cooking',
+    labels: ['soup'],
+    description: '保持溫度 < 90°C，讓濃湯 "微滾" & 保留香氣。',
+  },
   { slug: 'pork-bone-soup-with-yam', title: '山藥排骨湯', type: 'cooking', labels: ['soup'] },
   { slug: 'bagel', title: '全麥貝果', type: 'baking', labels: ['貝果'] },
   { slug: 'sesame-bagel', title: '芝麻貝果', type: 'baking', labels: ['貝果'] },
@@ -25,7 +31,7 @@ export const notionRecipePages = recipes.map((recipe, index) => ({
     Slug: { rich_text: richText(recipe.slug) },
     Type: { select: { name: recipe.type } },
     Published: { checkbox: true },
-    Description: { rich_text: richText(recipe.title) },
+    Description: { rich_text: richText(recipe.description ?? recipe.title) },
     Ingredients: { rich_text: richText('測試材料') },
     Labels: { multi_select: recipe.labels.map((name) => ({ name })) },
     'Cover Image': { url: null },

@@ -84,6 +84,21 @@ test('event propagation article renders all Mermaid diagrams', async ({ page }) 
   }
 });
 
+test('recipe JSON-LD escapes HTML delimiters and preserves the description', async ({ request }) => {
+  const response = await request.get('/cooking/pumpkin-soup');
+  await expect(response).toBeOK();
+
+  const html = await response.text();
+  const jsonLd = /<script\b[^>]*\btype="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
+  expect(jsonLd).toContain('\\u003c');
+  expect(jsonLd).not.toContain('<');
+  expect(JSON.parse(jsonLd)).toMatchObject({
+    '@type': 'Recipe',
+    name: '南瓜濃湯',
+    description: '保持溫度 < 90°C，讓濃湯 "微滾" & 保留香氣。',
+  });
+});
+
 test('bolognese ingredient quantities scale and reset on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/cooking/bolognese-sauce');
