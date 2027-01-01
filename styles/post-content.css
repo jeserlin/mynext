@@ -4,6 +4,22 @@
   @apply text-base text-gray-darker leading-6;
 }
 
+.content-container a[href] {
+  color: var(--color-secondary);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.content-container a[href]:hover {
+  color: var(--color-gray-darkest);
+  text-decoration-thickness: 0.12em;
+}
+
+.content-container a[href]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .content-container h3 {
   @apply text-2xl font-normal leading-[1.33em] text-primary-content;
 }
