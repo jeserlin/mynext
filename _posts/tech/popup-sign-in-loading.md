@@ -2,7 +2,7 @@
 title: '登入視窗都關了，為什麼按鈕還在轉？'
 desc: '用互動範例重現登入彈窗關閉後的卡住狀態，拆解瀏覽器焦點、延遲回應與過期的登入嘗試。'
 type: 'tech'
-coverImage: '/assets/posts/tech/popup-sign-in-loading.png'
+coverImage: '/assets/posts/tech/popup-sign-in-loading-cover.webp'
 date: '2026-12-10T09:30:00.000Z'
 labels: ['javascript', 'react', 'authentication']
 ---

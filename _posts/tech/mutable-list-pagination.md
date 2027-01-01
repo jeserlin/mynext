@@ -2,7 +2,7 @@
 title: '無限捲動遇上會變動的資料：為什麼收藏清單會漏一筆？'
 desc: '用 20 筆收藏重現分頁漏項與重複，拆解 offset 補償、去重和 cursor 分頁的取捨。'
 type: 'tech'
-coverImage: '/assets/posts/tech/mutable-list-pagination.jpg'
+coverImage: '/assets/posts/tech/mutable-list-pagination-cover.webp'
 date: '2026-12-07T00:00:00.000Z'
 labels: ['javascript', 'react']
 ---

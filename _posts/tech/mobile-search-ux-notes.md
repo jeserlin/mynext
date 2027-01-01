@@ -2,7 +2,7 @@
 title: '手機搜尋 Overlay：返回鍵、焦點與捲動位置'
 desc: 'React Router 手機搜尋畫面的實作範例與檢查清單。'
 type: 'tech'
-coverImage: '/assets/posts/tech/mobile-search-ux-notes.svg'
+coverImage: '/assets/posts/tech/mobile-search-ux-notes-cover.webp'
 date: '2026-10-26T00:00:00.000Z'
 labels: [
   'react',

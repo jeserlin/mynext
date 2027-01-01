@@ -2,7 +2,7 @@
 title: '中文輸入法搜尋：等 compositionend 再篩選'
 desc: '用可操作範例比較即時篩選與等待輸入法選字的搜尋欄位。'
 type: 'tech'
-coverImage: '/assets/posts/tech/ime-search-composition.svg'
+coverImage: '/assets/posts/tech/ime-search-composition-zh-cover.webp'
 date: '2026-10-26T00:00:00.000Z'
 labels: [
   'javascript',

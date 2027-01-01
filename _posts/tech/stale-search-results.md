@@ -2,7 +2,7 @@
 title: '搜尋結果被舊請求覆蓋：重現 race condition 與取消請求'
 desc: '用可操作的延遲搜尋範例，觀察舊回應覆蓋新結果，並用 AbortController 修正。'
 type: 'tech'
-coverImage: '/assets/posts/tech/stale-search-results.svg'
+coverImage: '/assets/posts/tech/stale-search-results-cover.webp'
 date: '2026-10-27T00:00:00.000Z'
 labels: [
   'javascript',
